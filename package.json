@@ -1,0 +1,24 @@
+{
+  "name": "bb-bot",
+  "version": "1.0.0",
+  "description": "BB Discord bot — social media announcement automation",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "deploy": "node src/deploy-commands.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@atproto/api": "^0.19.11",
+    "@notionhq/client": "^5.20.0",
+    "axios": "^1.15.2",
+    "better-sqlite3": "^12.9.0",
+    "discord.js": "^14.26.3",
+    "dotenv": "^17.4.2",
+    "googleapis": "^171.4.0",
+    "node-cron": "^4.2.1"
+  }
+}

@@ -1,0 +1,14 @@
+node_modules/
+.env
+credentials/
+*.db
+
+# Terraform (Oracle / other infra)
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info
+crash.log
+crash.*.log
+**/terraform.tfvars
+*.pem
