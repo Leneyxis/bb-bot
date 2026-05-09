@@ -17,12 +17,21 @@ for (const file of commandFiles) {
 const rest = new REST().setToken(process.env.DISCORD_TOKEN);
 
 try {
-  console.log(`Registering ${commands.length} slash command(s)...`);
+  console.log(`Registering ${commands.length} slash command(s) globally...`);
   await rest.put(
-    Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, process.env.DISCORD_GUILD_ID),
+    Routes.applicationCommands(process.env.DISCORD_CLIENT_ID),
     { body: commands }
   );
-  console.log('Commands registered successfully.');
+  console.log('Global commands registered (may take up to 1 hour to propagate).');
+
+  // Also register to a specific guild for instant availability during development
+  if (process.env.DISCORD_GUILD_ID) {
+    await rest.put(
+      Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, process.env.DISCORD_GUILD_ID),
+      { body: commands }
+    );
+    console.log(`Guild commands registered instantly for guild ${process.env.DISCORD_GUILD_ID}.`);
+  }
 } catch (err) {
   console.error(err);
 }

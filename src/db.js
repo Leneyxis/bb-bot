@@ -74,6 +74,16 @@ export function initDb() {
     )
   `);
 
+  // Per-guild settings (multi-server support)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS guild_settings (
+      guild_id    TEXT NOT NULL,
+      key         TEXT NOT NULL,
+      value       TEXT NOT NULL,
+      PRIMARY KEY (guild_id, key)
+    )
+  `);
+
   // Section 1: Notion projects
   db.exec(`
     CREATE TABLE IF NOT EXISTS projects (
@@ -320,4 +330,34 @@ export function getLinkedPlayersForProject(projectId) {
   return getDb()
     .prepare(`SELECT * FROM project_players WHERE project_id = ? AND discord_user_id IS NOT NULL`)
     .all(projectId);
+}
+
+// --- Guild settings helpers ---
+
+export function setGuildSetting(guildId, key, value) {
+  getDb().prepare(`
+    INSERT INTO guild_settings (guild_id, key, value)
+    VALUES (?, ?, ?)
+    ON CONFLICT(guild_id, key) DO UPDATE SET value = excluded.value
+  `).run(guildId, key, value);
+}
+
+export function getGuildSetting(guildId, key) {
+  const row = getDb()
+    .prepare(`SELECT value FROM guild_settings WHERE guild_id = ? AND key = ?`)
+    .get(guildId, key);
+  return row?.value ?? null;
+}
+
+export function getGuildSettings(guildId) {
+  const rows = getDb()
+    .prepare(`SELECT key, value FROM guild_settings WHERE guild_id = ?`)
+    .all(guildId);
+  return Object.fromEntries(rows.map(r => [r.key, r.value]));
+}
+
+export function getAllGuildsWithSetting(key) {
+  return getDb()
+    .prepare(`SELECT guild_id, value FROM guild_settings WHERE key = ?`)
+    .all(key);
 }

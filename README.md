@@ -19,7 +19,20 @@ Discord bot for social media announcement automation, team management, and workf
    npm start
    ```
 
+## Multi-Server Support
+
+This bot works across multiple Discord servers. Each server admin configures their own channels using the `/config` command — no hardcoded IDs needed.
+
 ## Commands
+
+### Server Configuration
+
+| Command | Description |
+|---|---|
+| `/config set` | Set a channel for a bot feature (check-ins, projects) |
+| `/config view` | View current bot configuration for this server |
+
+Run `/config set` in each server to tell the bot where to post check-ins and project announcements.
 
 ### Social Media Announcements (Section 5)
 
@@ -41,7 +54,7 @@ Both `/announce` and `/schedule` support two ways to attach an image:
 | `/checkin send` | Post an availability check-in to the current channel (admin only) |
 | `/checkin results [month]` | View responses for a month (admin only) |
 
-Team members respond by clicking Available / Limited / Unavailable buttons. Responses can be updated by clicking a different button. If `CHECKIN_CHANNEL_ID` is set in `.env`, a check-in is auto-posted on the 1st of every month.
+Team members respond by clicking Available / Limited / Unavailable buttons. Responses can be updated by clicking a different button. A check-in is auto-posted on the 1st of every month in every server that has a check-in channel configured via `/config set`.
 
 ### Project Task Allotment (Section 3)
 
@@ -63,7 +76,7 @@ Tasks are posted to the channel with a "Claim" button. Team members click Claim 
 | `/project info <id>` | Show project details, players, and dates (admin only) |
 | `/project link-player <project_id> <player_name> <discord_user>` | Link a Notion player to a Discord user (admin only) |
 
-Projects are synced from a Notion database every 15 minutes (if `NOTION_TOKEN` and `NOTION_DATABASE_ID` are set). The bot announces new projects and sends reminders for upcoming Session 0 / stream dates and missing assets.
+Projects are synced from a Notion database every 15 minutes (if `NOTION_TOKEN` and `NOTION_DATABASE_ID` are set). The bot announces new projects and sends reminders in every server that has a projects channel configured via `/config set`.
 
 Edit the property mapping in `src/services/notion.js` to match your Notion database field names.
 

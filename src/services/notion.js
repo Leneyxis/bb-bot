@@ -6,6 +6,7 @@ import {
   getProjectsMissingAssets,
   upsertProjectPlayer,
   getLinkedPlayersForProject,
+  getAllGuildsWithSetting,
 } from '../db.js';
 
 const PROPERTY_MAP = {
@@ -132,44 +133,46 @@ export async function syncProjects() {
 }
 
 export async function checkReminders(client) {
-  const channelId = process.env.PROJECTS_CHANNEL_ID;
-  if (!channelId) return;
-
-  let channel;
-  try {
-    channel = await client.channels.fetch(channelId);
-  } catch {
-    console.error(`[notion] Could not fetch PROJECTS_CHANNEL_ID: ${channelId}`);
-    return;
-  }
+  const guilds = getAllGuildsWithSetting('projects_channel');
+  if (guilds.length === 0) return;
 
   const upcoming = getProjectsWithUpcomingDates(7);
+  const missingAssets = getProjectsMissingAssets();
   const now = new Date();
 
-  for (const project of upcoming) {
-    for (const [label, dateStr] of [['Session 0', project.session0_date], ['Stream', project.stream_date]]) {
-      if (!dateStr) continue;
-      const date = new Date(dateStr);
-      const daysAway = Math.ceil((date - now) / (1000 * 60 * 60 * 24));
-      if (daysAway < 0 || daysAway > 7) continue;
+  for (const { value: channelId } of guilds) {
+    let channel;
+    try {
+      channel = await client.channels.fetch(channelId);
+    } catch {
+      console.error(`[notion] Could not fetch projects_channel: ${channelId}`);
+      continue;
+    }
 
-      const urgency = daysAway <= 1 ? 'URGENT' : 'Upcoming';
-      const ts = Math.floor(date.getTime() / 1000);
+    for (const project of upcoming) {
+      for (const [label, dateStr] of [['Session 0', project.session0_date], ['Stream', project.stream_date]]) {
+        if (!dateStr) continue;
+        const date = new Date(dateStr);
+        const daysAway = Math.ceil((date - now) / (1000 * 60 * 60 * 24));
+        if (daysAway < 0 || daysAway > 7) continue;
+
+        const urgency = daysAway <= 1 ? 'URGENT' : 'Upcoming';
+        const ts = Math.floor(date.getTime() / 1000);
+        await channel.send(
+          `**${urgency}: ${label} for "${project.title}"** is <t:${ts}:R> (<t:${ts}:F>)`
+        );
+      }
+    }
+
+    for (const project of missingAssets) {
+      const players = getLinkedPlayersForProject(project.id);
+      if (players.length === 0) continue;
+
+      const mentions = players.map(p => `<@${p.discord_user_id}>`).join(', ');
       await channel.send(
-        `**${urgency}: ${label} for "${project.title}"** is <t:${ts}:R> (<t:${ts}:F>)`
+        `**Missing assets for "${project.title}"** — ${mentions}, please check and submit required deliverables.`
       );
     }
-  }
-
-  const missingAssets = getProjectsMissingAssets();
-  for (const project of missingAssets) {
-    const players = getLinkedPlayersForProject(project.id);
-    if (players.length === 0) continue;
-
-    const mentions = players.map(p => `<@${p.discord_user_id}>`).join(', ');
-    await channel.send(
-      `**Missing assets for "${project.title}"** — ${mentions}, please check and submit required deliverables.`
-    );
   }
 }
 
@@ -235,15 +238,17 @@ export async function runNotionSync(discordClient) {
   try {
     const newProjects = await syncProjects();
 
-    const channelId = process.env.PROJECTS_CHANNEL_ID;
-    if (channelId && newProjects.length > 0) {
-      try {
-        const channel = await discordClient.channels.fetch(channelId);
-        for (const p of newProjects) {
-          await channel.send(`**New project detected:** ${p.title}`);
+    if (newProjects.length > 0) {
+      const guilds = getAllGuildsWithSetting('projects_channel');
+      for (const { value: channelId } of guilds) {
+        try {
+          const channel = await discordClient.channels.fetch(channelId);
+          for (const p of newProjects) {
+            await channel.send(`**New project detected:** ${p.title}`);
+          }
+        } catch (err) {
+          console.error(`[notion] Could not announce to channel ${channelId}:`, err.message);
         }
-      } catch (err) {
-        console.error('[notion] Could not announce new projects:', err.message);
       }
     }
 

@@ -1,6 +1,6 @@
 import cron from 'node-cron';
 import { getDuePosts, markPostDone, markPostFailed } from './db.js';
-import { getTasksDueForFollowup, updateTaskFollowup, createCheckin, setCheckinMessageId } from './db.js';
+import { getTasksDueForFollowup, updateTaskFollowup, createCheckin, setCheckinMessageId, getAllGuildsWithSetting } from './db.js';
 import { postToBluesky } from './publishers/bluesky.js';
 import { postToInstagram } from './publishers/instagram.js';
 import { runNotionSync } from './services/notion.js';
@@ -44,17 +44,18 @@ export function startScheduler(client) {
   });
 
   // Section 2: Monthly check-in auto-post (1st of every month at 9 AM UTC)
-  if (process.env.CHECKIN_CHANNEL_ID) {
-    cron.schedule('0 9 1 * *', async () => {
-      console.log('[scheduler] Auto-posting monthly check-in...');
+  cron.schedule('0 9 1 * *', async () => {
+    console.log('[scheduler] Auto-posting monthly check-ins...');
+    const guilds = getAllGuildsWithSetting('checkin_channel');
+    for (const { value: channelId } of guilds) {
       try {
-        await autoPostCheckin(client);
+        await autoPostCheckin(client, channelId);
       } catch (err) {
-        console.error('[scheduler] Monthly check-in failed:', err.message);
+        console.error(`[scheduler] Monthly check-in failed for channel ${channelId}:`, err.message);
       }
-    });
-    console.log('Monthly check-in auto-post enabled.');
-  }
+    }
+  });
+  console.log('Monthly check-in auto-post enabled (per-guild).');
 
   // Section 3: Daily task follow-up reminders (9 AM UTC)
   cron.schedule('0 9 * * *', async () => {
@@ -103,8 +104,7 @@ async function notifyDiscord(client, post, results, hasFailure) {
   }
 }
 
-async function autoPostCheckin(client) {
-  const channelId = process.env.CHECKIN_CHANNEL_ID;
+async function autoPostCheckin(client, channelId) {
   const channel = await client.channels.fetch(channelId);
   if (!channel) return;
 
